@@ -319,6 +319,35 @@ export interface FuncUploadedAsset {
   size: number
 }
 
+export interface FuncSignedFile {
+  id: string
+  url: string
+  /** ISO 8601. */
+  expiresAt: string
+}
+
+/**
+ * Private files: no public URL, only an id (`creght upload --private`, or
+ * `upload` below). Whether a visitor may open a file is for your code to decide
+ * before calling `signUrls`.
+ */
+export interface FuncFilesRuntime {
+  /**
+   * Short-lived links, in the order of `ids`. At most 100 ids; any unknown id
+   * fails the whole call. Signs every private file of the project, so never pass
+   * ids that came from the browser. Throws during server-side rendering.
+   */
+  signUrls(
+    ids: string[],
+    options?: {
+      /** Seconds, 60 to 3600. Defaults to 300. */
+      expiresIn?: number
+    },
+  ): FuncSignedFile[]
+  upload(input: { filename: string; mimeType: string; base64: string }): { id: string; size: number }
+  delete(id: string): { ok: true }
+}
+
 export interface FuncAssetsRuntime {
   upload(input: FuncAssetUploadInput): FuncUploadedAsset
 }
@@ -1563,6 +1592,7 @@ export interface TalizenFuncContext {
   users: FuncUsersRuntime
   verify: FuncVerifyRuntime
   assets: FuncAssetsRuntime
+  files: FuncFilesRuntime
   cache: FuncCacheRuntime
   email: FuncEmailRuntime
   payment: FuncPaymentRuntime
