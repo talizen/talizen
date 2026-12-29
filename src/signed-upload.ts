@@ -12,6 +12,8 @@ interface PreuploadResponse {
   file_path?: string
   file_url?: string
   id?: number
+  put_headers?: Record<string, string>
+  delete_after?: number
 }
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"
@@ -23,6 +25,8 @@ export interface SignedUploadTarget {
   filePath?: string
   id?: number
   hash: string
+  /** Headers the signature covers besides content-type. */
+  putHeaders: Record<string, string>
 }
 
 export async function uploadWithSignedUrl(
@@ -31,6 +35,7 @@ export async function uploadWithSignedUrl(
   fileName: string,
   progressKey: string,
   options?: TalizenRequestOptions,
+  deleteAfter?: number,
 ): Promise<SignedUploadTarget> {
   const resolved = resolveTalizenConfig(options)
   notifyUploadProcess(resolved, progressKey, 0)
@@ -45,10 +50,16 @@ export async function uploadWithSignedUrl(
         hash,
         mimetype: file.type || "application/octet-stream",
         file_size: file.size,
+        ...(deleteAfter == null ? {} : { delete_after: deleteAfter }),
       }),
     },
     options,
   )
+
+  // A server that does not know delete_after would keep the file forever.
+  if (deleteAfter != null && preupload.delete_after !== deleteAfter) {
+    throw new Error("Talizen file upload: this deployment does not support deleteAfter.")
+  }
 
   const target = normalizePreuploadResponse(preupload, hash)
   await putToSignedUrl(target, file, progressKey, resolved)
@@ -75,7 +86,12 @@ function normalizePreuploadResponse(response: PreuploadResponse, hash: string): 
     filePath: getString(response.file_path),
     id: typeof response.id === "number" && response.id > 0 ? response.id : undefined,
     hash,
+    putHeaders: { "cache-control": IMMUTABLE_CACHE_CONTROL, ...lowerCaseKeys(response.put_headers) },
   }
+}
+
+function lowerCaseKeys(headers?: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers ?? {}).map(([key, value]) => [key.toLowerCase(), value]))
 }
 
 async function putToSignedUrl(
@@ -99,7 +115,7 @@ async function putToSignedUrl(
   }
 
   if (file.type) headers.set("content-type", file.type)
-  headers.set("cache-control", IMMUTABLE_CACHE_CONTROL)
+  for (const [key, value] of Object.entries(target.putHeaders)) headers.set(key, value)
 
   const response = await resolved.fetch(target.uploadUrl, {
     method: "PUT",
@@ -130,7 +146,7 @@ function uploadWithXhr(
 
     xhr.open("PUT", target.uploadUrl ?? "")
     if (file.type) xhr.setRequestHeader("content-type", file.type)
-    xhr.setRequestHeader("cache-control", IMMUTABLE_CACHE_CONTROL)
+    for (const [key, value] of Object.entries(target.putHeaders)) xhr.setRequestHeader(key, value)
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {

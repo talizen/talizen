@@ -4,6 +4,12 @@ import { uploadWithSignedUrl } from "./signed-upload.js"
 export interface UploadAssetOptions extends TalizenRequestOptions {
   /** Filename used by the CDN. Required for unnamed Blob values. */
   fileName?: string
+  /**
+   * Delete the file this many seconds after the upload finishes (30 to 2592000).
+   * For files that are used once. The URL stops working and the file cannot be
+   * recovered. CDN copies can outlive it by about a minute. Omit to keep it.
+   */
+  deleteAfter?: number
 }
 
 export interface UploadedAsset {
@@ -32,6 +38,7 @@ export async function uploadAsset(file: File | Blob, options?: UploadAssetOption
     fileName,
     fileName,
     options,
+    options?.deleteAfter,
   )
 
   if (!target.hashExist) {

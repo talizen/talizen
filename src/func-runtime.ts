@@ -310,6 +310,8 @@ export interface FuncAssetUploadInput {
   filename: string
   mimeType: string
   base64: string
+  /** Delete the file this many seconds after the upload (30 to 2592000). Omit to keep it. */
+  deleteAfter?: number
 }
 
 export interface FuncUploadedAsset {
@@ -340,11 +342,11 @@ export interface FuncFilesRuntime {
   signUrls(
     ids: string[],
     options?: {
-      /** Seconds, 60 to 3600. Defaults to 300. */
+      /** Seconds, 30 to 3600. Defaults to 300. */
       expiresIn?: number
     },
   ): FuncSignedFile[]
-  upload(input: { filename: string; mimeType: string; base64: string }): { id: string; size: number }
+  upload(input: FuncAssetUploadInput): { id: string; size: number }
   delete(id: string): { ok: true }
 }
 
@@ -997,6 +999,8 @@ export interface FuncAIImageParams {
    * string, against the same heap and CPU budget your code runs in.
    */
   upload?: boolean
+  /** With `upload`: delete the file this many seconds later (30 to 2592000). Omit to keep it. */
+  deleteAfter?: number
   /** Only used with `upload`. Defaults to a content hash; with n > 1 the second
    *  image onwards gets a numbered suffix so they cannot overwrite each other. */
   filename?: string
@@ -1097,6 +1101,8 @@ export interface FuncTTSSpeakParams {
    * uploaded again with `ctx.assets`.
    */
   upload?: boolean
+  /** With `upload`: delete the file this many seconds later (30 to 2592000). Omit to keep it. */
+  deleteAfter?: number
   /** Only used with `upload`. Defaults to a content hash. */
   filename?: string
 }

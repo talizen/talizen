@@ -84,5 +84,52 @@ console.log("case 2: existing hash → skip PUT and ack")
   assert(asset.fileUrl.endsWith("/existing.png"), "returns the existing CDN URL")
 }
 
+console.log("case 3: deleteAfter → sent to the server, server cache policy wins")
+{
+  const requests = []
+  await uploadAsset(new Blob(["hello"], { type: "image/png" }), {
+    baseUrl: "https://site.test/api",
+    fileName: "temp.png",
+    deleteAfter: 300,
+    fetch: async (input, init = {}) => {
+      const url = String(input)
+      requests.push({ url, init })
+      if (url.endsWith("/preupload")) {
+        return jsonResponse({
+          presigned_url: "https://upload.test/temp",
+          file_url: "https://cdn.test/temp.png",
+          id: 43,
+          delete_after: 300,
+          put_headers: { "Cache-Control": "public, max-age=60" },
+        })
+      }
+      return jsonResponse("ok")
+    },
+  })
+  assert(JSON.parse(requests[0].init.body).delete_after === 300, "preupload sends delete_after")
+  assert(requests[1].init.headers.get("cache-control") === "public, max-age=60", "PUT sends the short cache policy")
+}
+
+console.log("case 4: server ignores deleteAfter → fails before uploading")
+{
+  const urls = []
+  let error
+  try {
+    await uploadAsset(new Blob(["hello"], { type: "image/png" }), {
+      baseUrl: "https://site.test/api",
+      fileName: "temp.png",
+      deleteAfter: 300,
+      fetch: async (input) => {
+        urls.push(String(input))
+        return jsonResponse({ presigned_url: "https://upload.test/temp", file_url: "https://cdn.test/temp.png", id: 44 })
+      },
+    })
+  } catch (e) {
+    error = e
+  }
+  assert(/deleteAfter/.test(error?.message ?? ""), "rejects with a clear error")
+  assert(urls.length === 1, "does not PUT the file")
+}
+
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)
