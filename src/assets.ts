@@ -6,8 +6,9 @@ export interface UploadAssetOptions extends TalizenRequestOptions {
   fileName?: string
   /**
    * Delete the file this many seconds after the upload finishes (30 to 2592000).
-   * For files that are used once. The URL stops working and the file cannot be
-   * recovered. CDN copies can outlive it by about a minute. Omit to keep it.
+   * For files that are used once. The file cannot be recovered. A URL that
+   * was opened before may keep working from CDN cache, so do not rely on this to
+   * hide content. Omit to keep the file.
    */
   deleteAfter?: number
 }
