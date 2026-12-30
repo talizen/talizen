@@ -328,6 +328,15 @@ export interface FuncSignedFile {
   expiresAt: string
 }
 
+export interface FuncFileCreateUploadInput {
+  filename: string
+  mimeType: string
+  /** Exact size in bytes (`file.size`). Storage rejects any other size. */
+  size: number
+  /** Delete the file this many seconds after the upload finishes (30 to 2592000). */
+  deleteAfter?: number
+}
+
 /**
  * Private files: no public URL, only an id (`creght upload --private`, or
  * `upload` below). Whether a visitor may open a file is for your code to decide
@@ -347,6 +356,23 @@ export interface FuncFilesRuntime {
     },
   ): FuncSignedFile[]
   upload(input: FuncAssetUploadInput): { id: string; size: number }
+  /**
+   * Lets the visitor's browser upload straight to private storage, for files too
+   * large to pass through a Func (request bodies are capped at 2 MB). Check who
+   * is asking first. The browser then runs
+   * `fetch(uploadUrl, { method: "PUT", headers, body: file })` and calls a Func
+   * that runs `completeUpload`.
+   */
+  createUpload(input: FuncFileCreateUploadInput): {
+    id: string
+    uploadUrl: string
+    headers: Record<string, string>
+  }
+  /**
+   * Confirms the file reached storage; no link can be signed before this. When
+   * the id comes back from the browser, check it was issued to this visitor.
+   */
+  completeUpload(id: string): { id: string }
   delete(id: string): { ok: true }
 }
 
